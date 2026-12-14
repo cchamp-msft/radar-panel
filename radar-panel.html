@@ -857,7 +857,8 @@
     if (demoEv) openModal(demoEv, null);
   }
 
-  /* demo hook: ?blade=<deg> pins the sweep to a fixed angle (renders a frame; for screenshots and movies) */
+  /* demo hook: ?blade=<deg> pins the sweep to a fixed angle (renders a frame; for screenshots and movies).
+     Pinned captures skip the first-load trail reveal, so they show the full stepped trail. */
   if (bladePinned){
     var deg = ((parseFloat(bladeOverride) % 360) + 360) % 360;
     var sweepG = svg.querySelector('.sweep-rotator');
