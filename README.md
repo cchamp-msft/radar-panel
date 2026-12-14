@@ -24,7 +24,7 @@ The control is:
 - **themeable via CSS custom-property tokens** (`--radar-*`), fully scoped under `[data-radar-panel]`,
 - **accessible** — dots and list rows are real buttons with focus rings, a modal dialog with a focus trap, `prefers-reduced-motion` support,
 - **self-contained** — the standalone demo is one HTML file; the module form is one CSS + one JS file,
-- **demo-ready** — ships with a real, verified reference scene (4 events, red dot, dashed rings, the rotating sweep with its stepped trail).
+- **demo-ready** — ships with a real, verified reference scene (4 events, red dot, dashed rings, the rotating sweep with its smooth fading trail).
 
 ## Repo layout
 
@@ -85,7 +85,7 @@ radar.destroy();          // removes the DOM, clears timers and key handlers
 | `nowHours` | `14.2333` | 24-hour clock value for the "now" hand (`'live'` computes the current time) |
 | `sunrise` / `sunset` | `112.5` / `245` | degrees clockwise from top (~7:30 AM / ~4:20 PM) |
 | `radius` / `center` / `viewBox` | `365` / `{450,450}` / `'20 20 860 860'` | geometry |
-| `sweep` | `true` | rotating blade + stepped fading trail |
+| `sweep` | `true` | rotating blade + smooth fading trail |
 | `ping` | `true` | expanding ping ring from the center |
 | `staticCone` | `true` | "now" hand + teal cone |
 | `liveBadge` | `true` | "Live" pill in the header |

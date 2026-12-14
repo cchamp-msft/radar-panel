@@ -59,7 +59,7 @@ largeArc = |degB − degA| > 180 ? 1 : 0
 7. **Ping ring** — class `ping-ring` (scale .16→.95, opacity .38→0, 3.8s)
 8. **Static cone** — class `cone` path, `fill:url(#coneGrad)`
 9. **Rotating sweep** — group `.sweep-rotator` (CSS `animation: sweepSpin 13s linear infinite`, `transform-origin:450px 450px`):
-   - 5 stepped trail bands: `[0, 8.5°, .52] [8.5, 8.5°, .42] [17, 8.5°, .33] [25.5, 8.5°, .26] [34, 11°, .20]` — each a sector `polarPath(-(start+width), -start, R)` filled `#7ca0c4` with `fill-opacity = band alpha`
+   - smooth fading trail: 90 `0.5°`-wide sector slices spanning `-45°` to `0` (radius `R`) filled `#7ca0c4`, `fill-opacity = 0.62 * (1 - t)^1.2` where `t` is the slice's midpoint distance from the blade (in degrees) divided by `45` — brightest at the blade, fading to invisible at the far edge
    - thin blade line at angle 0 from center to `R + 6`, stroke `#b5e6f5`, width 2.8, drop-shadow
 10. **Now line + "now" label** — thin cyan line with darker wide shadow line beneath it
 11. **HOME center** — glow circle r=92 (`url(#homeGlow)`), body circle r=66 (`.home-body`), house outline icon, "HOME" text at +40
@@ -74,9 +74,9 @@ largeArc = |degB − degA| > 180 ? 1 : 0
 
 ## 3. Rotating sweep + trail — the nuance
 
-The steady, visible "now" hand is **not** what moves. What moves is the sweep: a thin blade with a **stepped fading trail** behind it (5 flat bands, brightest nearest the blade, spanning ~45°). It rotates over `13s/rev`, clockwise. The trail is drawn on top of the day/night regions and the static cone. The static now-hand/cone stays put and its teal cone fades outward (`coneGrad`: center 34% opacity → 13% at 58% → 0% at 100%).
+The steady, visible "now" hand is **not** what moves. What moves is the sweep: a thin blade with a **smooth fading trail** behind it (thin 0.5°-slice sectors, brightest nearest the blade, spanning ~45°). It rotates over `13s/rev`, clockwise. The trail is drawn on top of the day/night regions and the static cone. The static now-hand/cone stays put and its teal cone fades outward (`coneGrad`: center 34% opacity → 13% at 58% → 0% at 100%).
 
-Center the trail **behind** the blade: `polarPath(-(start+width), -start, R)` with the group rotated by CSS `transform: rotate()`. Because the group rotates clockwise, the trail trails counterclockwise of the blade.
+Center the trail **behind** the blade: each slice is a sector `polarPath(-a1, -a0, R)` inside a group rotated by CSS `transform: rotate()`. Because the group rotates clockwise, the trail trails counterclockwise of the blade.
 
 **First load is special:** the trail is hidden until the blade has swept past it. The bands live in a `.trail-bands` sub-group clipped by a `<clipPath>` (sector from `-elapsed°` to `0` in the rotating group's frame, radius `R`). A one-shot rAF loop (`performance.now()`) rewrites the clip's `d` each frame until the blade has swept the full ~45° span (`elapsed >= 45` → drop the clip and stop the loop). Once the page has loaded past that point the trail simply shows in full, as on every subsequent frame and every revolution. If the sweep animation runs at a different speed, keep the rAF timing in sync by reading `getComputedStyle(sweep).animationDuration`. Skip the clip entirely under `prefers-reduced-motion` (the static full trail is the calm state) and when the blade is pinned (`?blade=<deg>`) — both want the full trail immediately.
 
@@ -112,7 +112,7 @@ Angles: e1 = 13.0667h (196°), e2 = 11.0667h (166°), e3 = 21.3h (320°), e4 = 2
 | home glow | cyan `.28` → `0` (radial) |
 | halo | per-dir rgba(.5) → .22 → 0 (radial) |
 | blade | `#b5e6f5` |
-| trail band | `#7ca0c4` |
+| trail | `#7ca0c4` |
 | now line / shadow | `#2ae2e8` / `#2ae2e8` (.35 opacity, 8px) |
 
 ## 6. Interactivity
@@ -127,7 +127,7 @@ Angles: e1 = 13.0667h (196°), e2 = 11.0667h (166°), e3 = 21.3h (320°), e4 = 2
 
 - Do not draw the sweep **over** the dots — events are appended last and re-raised.
 - Do not remove the wide shadow line under the now-hand — it sells the glow.
-- Do not let the trail escape the outer circle (all trail bands use `R` as their radius).
+- Do not let the trail escape the outer circle (every trail slice uses `R` as its radius).
 - Do not use canvas — the SVG is the source of truth for hit-testing and focus.
 - Keep the modal positioned center-over the **radar panel** (computed in JS from `getBoundingClientRect`) — not over the viewport.
 

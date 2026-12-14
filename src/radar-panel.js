@@ -47,7 +47,7 @@
       radius: 365,                // SVG units
       center: { x: 450, y: 450 }, // SVG units
       viewBox: '20 20 860 860',
-      sweep: true,                // rotating blade + stepped trail
+      sweep: true,                // rotating blade + smooth fading trail
       ping: true,                 // expanding ping ring from the center
       staticCone: true,           // "now" hand + teal cone
       liveBadge: true,            // "Live" pill in the header
@@ -289,14 +289,14 @@
 
     if (opts.sweep){
       var sweep = el('g', {class:'sweep-rotator'}, svg);
-      var trailBands = [
-        [0,  8.5, 0.52],
-        [8.5, 8.5, 0.42],
-        [17,  8.5, 0.33],
-        [25.5, 8.5, 0.26],
-        [34,  11,  0.20]
-      ];
-      var trailSpan = Math.max.apply(null, trailBands.map(function(b){ return b[0] + b[1]; }));
+      /* Smooth fading trail: 0.5-degree slices sweeping 45deg behind the blade,
+         fading from brightest at the blade to invisible at the far edge — a
+         faded representation of the passing line, the way a real radar trail
+         reads. Fill comes from the --radar-trail token. */
+      var trailSpan = 45;
+      var trailStep = 0.5;
+      var trailMax = 0.62;
+      var trailFade = 1.2;
 
       /* First-load reveal: the gradient follower stays hidden until the blade
          has swept past it. A rAF loop clips the trail to the sector the blade
@@ -313,10 +313,13 @@
         clipPathEl = el('path', {d: 'M ' + CX + ' ' + CY}, trailClip);
         trailG.setAttribute('clip-path', 'url(#' + gid('trailClip') + ')');
       }
-      trailBands.forEach(function(b){
-        var a0 = -(b[0] + b[1]), a1 = -b[0];
-        el('path', {d: polarPath(a0, a1, R), class:'trail-band', 'fill-opacity': b[2]}, trailG);
-      });
+      for (var s = 0; s < trailSpan / trailStep; s++){
+        var a0 = -(s + 1) * trailStep;
+        var a1 = -s * trailStep;
+        var t = (Math.abs(a0 + a1) / 2) / trailSpan;
+        var op = trailMax * Math.pow(1 - t, trailFade);
+        el('path', {d: polarPath(a0, a1, R), class:'trail-band', 'fill-opacity': op.toFixed(3)}, trailG);
+      }
       var bladeTip = pt(0, R + 6);
       el('line', {x1:CX, y1:CY, x2:bladeTip[0], y2:bladeTip[1], class:'sweep-blade'}, sweep);
 

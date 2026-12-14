@@ -10,7 +10,7 @@
      --radar-text / --radar-muted / --radar-dim
      --radar-cyan / --radar-red / --radar-purple
      --radar-ring   (tick stroke)            --radar-blade (sweep blade)
-     --radar-trail  (trail band fill)        --radar-night-a / --radar-night-b
+     --radar-trail  (trail fill)            --radar-night-a / --radar-night-b
      --radar-day-a  / --radar-day-b          --radar-home-bg / --radar-home-text
      --radar-font / --radar-mono / --radar-radius
    ============================================================ */
