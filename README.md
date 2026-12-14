@@ -2,7 +2,9 @@
 
 A self-contained, themeable **24-hour radar control** for network / threat events — a small, dependency-free piece of UI you can drop into any design system. It is also a single file you can screenshot, fork or replicate exactly.
 
-![standalone demo](radar-panel-example.png)
+![radar panel](assets/screenshot.png)
+
+> Standalone, zero dependencies — open [radar-panel.html](radar-panel.html) in any browser. Reference material (`radar-panel-example.png`, `radar-panel.mp4`) is also included for comparison.
 
 ---
 
@@ -29,6 +31,7 @@ radar-panel.html            Standalone demo (zero deps, works from file://)
 src/radar-panel.css         Design-system control — scoped styles + tokens
 src/radar-panel.js          Design-system control — window.RadarPanel{ mount, version }
 examples/design-system.html Consumer demo (dark + light themes via tokens)
+assets/screenshot.png       Screenshot of the standalone demo
 radar-panel-example.png     Reference image (the original screenshot)
 radar-panel.mp4             The source video the control was built to match
 docs/REPLICATING.md         Step-by-step recipe to rebuild it from scratch
