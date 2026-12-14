@@ -815,10 +815,22 @@
 
 
   /* demo hook: ?demo=<eventId> opens the detail modal for that event */
-  var demoId = new URLSearchParams(location.search).get('demo');
+  var params = new URLSearchParams(location.search);
+  var demoId = params.get('demo');
   if (demoId){
     var demoEv = EVENTS.find(function(e){ return e.id === demoId; });
     if (demoEv) openModal(demoEv, null);
+  }
+
+  /* demo hook: ?blade=<deg> pins the sweep to a fixed angle (renders a frame; for screenshots and movies) */
+  var bladeOverride = params.get('blade');
+  if (bladeOverride !== null && !isNaN(parseFloat(bladeOverride))){
+    var deg = ((parseFloat(bladeOverride) % 360) + 360) % 360;
+    var sweepG = svg.querySelector('.sweep-rotator');
+    if (sweepG){
+      sweepG.style.animation = 'none';
+      sweepG.style.transform = 'rotate(' + deg + 'deg)';
+    }
   }
 
 })();

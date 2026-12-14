@@ -5,8 +5,9 @@ This is the step-by-step recipe the control was built from. It is written for a 
 ## 0. Reference material (shipped in this repo)
 
 - `radar-panel-example.png` — the original screenshot this is a faithful copy/improvement of.
-- `radar-panel.mp4` — the source video the interactivity was built to match.
+- `assets/demo.mp4` — short loop of the control in motion.
 - `radar-panel.html` — the verified standalone demo (use this as the source of truth).
+- `assets/screenshot.png` — capture of the standalone demo.
 
 Nothing in this recipe is guessed — every number was measured off the reference image/video.
 
