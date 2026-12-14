@@ -319,6 +319,11 @@
   "use strict";
 
   /* ================= scene data ================= */
+  var params = new URLSearchParams(location.search);
+  var bladeOverride = params.get('blade');
+  var bladePinned = bladeOverride !== null && !isNaN(parseFloat(bladeOverride));
+  var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
   var CX = 450, CY = 450, R = 365;
   var SUNRISE = 112.5;      // degrees clockwise from top (~7:30 AM)
   var SUNSET  = 245;        // degrees clockwise from top (~4:20 PM)
@@ -529,12 +534,43 @@
     [25.5, 8.5, 0.26],
     [34,  11,  0.20]
   ];
+  var trailSpan = Math.max.apply(null, trailBands.map(function(b){ return b[0] + b[1]; }));
+
+  // First-load reveal: the gradient follower stays hidden until the blade has
+  // swept past it. A rAF loop clips the trail to the sector the blade has
+  // swept so far (in the rotating group's frame); once the full span is
+  // covered the clip is dropped and the trail is fully visible again.
+  // Skipped under prefers-reduced-motion or with a pinned blade: the full
+  // trail shows immediately as a static scene.
+  var trailG = el('g', {class:'trail-bands'}, sweep);
+  var clipPathEl = null;
+  if (!reduceMotion && !bladePinned){
+    var trailClip = el('clipPath', {id:'trailClip'}, defs);
+    clipPathEl = el('path', {d:'M ' + CX + ' ' + CY}, trailClip);
+    trailG.setAttribute('clip-path', 'url(#trailClip)');
+  }
   trailBands.forEach(function(b){
     var a0 = -(b[0] + b[1]), a1 = -b[0];
-    el('path', {d: polarPath(a0, a1, R), fill:'#7ca0c4', 'fill-opacity': b[2]}, sweep);
+    el('path', {d: polarPath(a0, a1, R), fill:'#7ca0c4', 'fill-opacity': b[2]}, trailG);
   });
   var bladeTip = pt(0, R + 6);
   el('line', {x1:CX, y1:CY, x2:bladeTip[0], y2:bladeTip[1], class:'sweep-blade'}, sweep);
+
+  if (!reduceMotion && !bladePinned){
+    var clipStart = performance.now();
+    // 13s per revolution — keep in sync with the .sweep-rotator CSS animation
+    var revMs = parseFloat(getComputedStyle(sweep).animationDuration) * 1000 || 13000;
+    var tick = function(){
+      var elapsed = (performance.now() - clipStart) / revMs * 360;
+      if (elapsed >= trailSpan){
+        trailG.removeAttribute('clip-path');
+        return;
+      }
+      clipPathEl.setAttribute('d', polarPath(-elapsed, 0, R));
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
 
   // thin now line
   var hl = pt(NOW_DEG, 74), ht = pt(NOW_DEG, R + 16);
@@ -815,7 +851,6 @@
 
 
   /* demo hook: ?demo=<eventId> opens the detail modal for that event */
-  var params = new URLSearchParams(location.search);
   var demoId = params.get('demo');
   if (demoId){
     var demoEv = EVENTS.find(function(e){ return e.id === demoId; });
@@ -823,8 +858,7 @@
   }
 
   /* demo hook: ?blade=<deg> pins the sweep to a fixed angle (renders a frame; for screenshots and movies) */
-  var bladeOverride = params.get('blade');
-  if (bladeOverride !== null && !isNaN(parseFloat(bladeOverride))){
+  if (bladePinned){
     var deg = ((parseFloat(bladeOverride) % 360) + 360) % 360;
     var sweepG = svg.querySelector('.sweep-rotator');
     if (sweepG){

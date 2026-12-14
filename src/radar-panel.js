@@ -276,6 +276,8 @@
     var nl = pt(0, 298);
     text(svg, {x:nl[0], y:nl[1], class:'night-label'}, 'night');
 
+    var trailRaf = null;
+
     /* ── ping + static cone + rotating sweep + now hand ── */
     if (opts.ping){
       el('circle', {cx:CX, cy:CY, r:R, class:'ping-ring'}, svg);
@@ -294,12 +296,46 @@
         [25.5, 8.5, 0.26],
         [34,  11,  0.20]
       ];
+      var trailSpan = Math.max.apply(null, trailBands.map(function(b){ return b[0] + b[1]; }));
+
+      /* First-load reveal: the gradient follower stays hidden until the blade
+         has swept past it. A rAF loop clips the trail to the sector the blade
+         has swept so far (in the rotating group's frame); once the full span is
+         covered the clip is dropped and the trail is fully visible again.
+         Skipped under prefers-reduced-motion, where the static full trail reads
+         as the calm state. */
+      var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      var trailG = el('g', {class:'trail-bands'}, sweep);
+      var clipPathEl = null;
+      if (!reduceMotion){
+        var trailClip = el('clipPath', {id: gid('trailClip')}, defs);
+        clipPathEl = el('path', {d: 'M ' + CX + ' ' + CY}, trailClip);
+        trailG.setAttribute('clip-path', 'url(#' + gid('trailClip') + ')');
+      }
       trailBands.forEach(function(b){
         var a0 = -(b[0] + b[1]), a1 = -b[0];
-        el('path', {d: polarPath(a0, a1, R), class:'trail-band', 'fill-opacity': b[2]}, sweep);
+        el('path', {d: polarPath(a0, a1, R), class:'trail-band', 'fill-opacity': b[2]}, trailG);
       });
       var bladeTip = pt(0, R + 6);
       el('line', {x1:CX, y1:CY, x2:bladeTip[0], y2:bladeTip[1], class:'sweep-blade'}, sweep);
+
+      if (!reduceMotion){
+        var clipStart = performance.now();
+        // 13s per revolution — keep in sync with the CSS sweep animation
+        var revMs = parseFloat(getComputedStyle(sweep).animationDuration) * 1000 || 13000;
+        var tick = function(){
+          var elapsed = (performance.now() - clipStart) / revMs * 360;
+          if (elapsed >= trailSpan){
+            trailG.removeAttribute('clip-path');
+            trailRaf = null;
+            return;
+          }
+          clipPathEl.setAttribute('d', polarPath(-elapsed, 0, R));
+          trailRaf = requestAnimationFrame(tick);
+        };
+        trailRaf = requestAnimationFrame(tick);
+      }
     }
 
     if (opts.staticCone){
@@ -583,6 +619,7 @@
         if (destroyed) return;
         destroyed = true;
         if (clockTimer) clearInterval(clockTimer);
+        if (trailRaf !== null) cancelAnimationFrame(trailRaf);
         document.removeEventListener('keydown', onKeydown);
         root.innerHTML = '';
         root.removeAttribute('data-radar-panel');

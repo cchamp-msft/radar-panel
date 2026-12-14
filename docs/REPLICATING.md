@@ -78,6 +78,8 @@ The steady, visible "now" hand is **not** what moves. What moves is the sweep: a
 
 Center the trail **behind** the blade: `polarPath(-(start+width), -start, R)` with the group rotated by CSS `transform: rotate()`. Because the group rotates clockwise, the trail trails counterclockwise of the blade.
 
+**First load is special:** the trail is hidden until the blade has swept past it. The bands live in a `.trail-bands` sub-group clipped by a `<clipPath>` (sector from `-elapsed°` to `0` in the rotating group's frame, radius `R`). A one-shot rAF loop (`performance.now()`) rewrites the clip's `d` each frame until the blade has swept the full ~45° span (`elapsed >= 45` → drop the clip and stop the loop). Once the page has loaded past that point the trail simply shows in full, as on every subsequent frame and every revolution. If the sweep animation runs at a different speed, keep the rAF timing in sync by reading `getComputedStyle(sweep).animationDuration`. Skip the clip entirely under `prefers-reduced-motion` (the static full trail is the calm state) and when the blade is pinned (`?blade=<deg>`) — both want the full trail immediately.
+
 ## 4. Events data (reference scene)
 
 ```js
