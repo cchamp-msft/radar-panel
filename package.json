@@ -1,0 +1,21 @@
+{
+  "name": "radar-panel",
+  "version": "0.1.0",
+  "description": "A self-contained, themeable 24-hour radar control for network / threat events — designed to plug into a design system.",
+  "license": "MIT",
+  "main": "src/radar-panel.js",
+  "style": "src/radar-panel.css",
+  "files": [
+    "src",
+    "examples",
+    "docs",
+    "radar-panel.html",
+    "README.md",
+    "LICENSE"
+  ],
+  "exports": {
+    ".": "./src/radar-panel.js",
+    "./style.css": "./src/radar-panel.css",
+    "./standalone": "./radar-panel.html"
+  }
+}

@@ -1,0 +1,827 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The last 24 hours, as a radar</title>
+<style>
+  :root{
+    --bg:#1f1e24;
+    --panel:#2b2a32;
+    --panel-2:#32313a;
+    --inset:#232228;
+    --border:#3c3946;
+    --border-soft:#34323d;
+    --text:#edeaf2;
+    --muted:#a5a2b1;
+    --dim:#7e7b8d;
+    --cyan:#2ae2e8;
+    --red:#ff5f56;
+    --purple:#d98af5;
+    --ring:#8b8796;
+    --radius:18px;
+    --shadow:0 24px 48px rgba(0,0,0,.34), inset 0 1px 0 rgba(255,255,255,.05);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    font-family:'Montserrat','Noto Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+    background:
+      radial-gradient(1300px 900px at 50% -12%, #2c2b33 0%, #211f26 58%, #1c1b21 100%);
+    color:var(--text);
+    -webkit-font-smoothing:antialiased;
+    min-height:100vh;
+  }
+  .app{position:relative;max-width:1640px;margin:0 auto;padding:26px 30px 34px}
+
+  /* ---------- header ---------- */
+  .topbar{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:18px}
+  .brand{display:flex;align-items:center;gap:13px}
+  .brand-mark{width:34px;height:34px;flex:none;filter:drop-shadow(0 0 8px rgba(42,226,232,.35))}
+  .brand h1{font-size:17px;font-weight:700;letter-spacing:.1px;color:#f1eef5}
+  .brand .sub{font-size:10.5px;color:var(--dim);letter-spacing:.14em;text-transform:uppercase;margin-top:2px}
+  .top-meta{display:flex;align-items:center;gap:16px}
+  .live{display:flex;align-items:center;gap:8px;font-size:10.5px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:#8fe3e8;background:rgba(42,226,232,.08);border:1px solid rgba(42,226,232,.22);padding:6px 12px;border-radius:999px}
+  .live-dot{width:7px;height:7px;border-radius:50%;background:var(--cyan);animation:pulse 1.6s ease-out infinite}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(42,226,232,.55)}70%{box-shadow:0 0 0 7px rgba(42,226,232,0)}100%{box-shadow:0 0 0 0 rgba(42,226,232,0)}}
+  .clock{font-family:'Noto Sans Mono','Source Code Pro',monospace;font-size:13px;font-weight:600;letter-spacing:.08em;color:var(--muted);background:var(--inset);border:1px solid var(--border-soft);padding:8px 13px;border-radius:10px}
+  .clock b{color:#dfeed1;font-weight:600}
+
+  /* ---------- layout ---------- */
+  .grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(360px,1fr);gap:20px;align-items:stretch}
+  .panel{
+    background:linear-gradient(180deg,var(--panel-2) 0%,var(--panel) 60%);
+    border:1px solid var(--border);
+    border-radius:var(--radius);
+    box-shadow:var(--shadow);
+  }
+  .radar-panel{display:flex;flex-direction:column;padding:18px 18px 16px;gap:6px;min-width:0}
+  .radar-wrap{position:relative;flex:1;display:flex;align-items:center;justify-content:center;min-height:0;padding:2px 4px}
+  #radar{width:min(100%,710px);aspect-ratio:1/1;display:block;touch-action:manipulation}
+
+  .tooltip{
+    position:absolute;z-index:30;pointer-events:none;
+    background:rgba(18,17,23,.94);border:1px solid rgba(255,255,255,.1);
+    border-radius:12px;padding:10px 12px;max-width:240px;
+    box-shadow:0 14px 34px rgba(0,0,0,.5);
+    opacity:0;transform:translateY(6px) scale(.96);transition:opacity .16s ease,transform .16s ease;
+  }
+  .tooltip.show{opacity:1;transform:translateY(0) scale(1)}
+  .tooltip[hidden]{display:none}
+  .tooltip .tt-title{font-size:12px;font-weight:700;letter-spacing:.02em;margin-bottom:3px;display:flex;align-items:center;gap:7px}
+  .tooltip .tt-time{font-size:11px;color:var(--muted);margin-bottom:5px}
+  .tooltip .tt-detail{font-family:'Noto Sans Mono',monospace;font-size:10px;color:#c3c1d0;word-break:break-word;line-height:1.45}
+  .tooltip .tt-chip{display:inline-block;margin-top:7px;font-size:9px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;padding:3px 8px;border-radius:6px}
+
+  .radar-foot{text-align:center;padding:8px 6px 2px;border-top:1px solid var(--border-soft)}
+  .summary{font-size:13px;font-weight:600;color:#dddae6;letter-spacing:.01em}
+  .summary b{color:#fff}
+  .legend{display:flex;justify-content:center;flex-wrap:wrap;gap:8px 18px;list-style:none;margin-top:12px}
+  .legend li{display:flex;align-items:center;gap:8px;font-size:11.5px;font-weight:600;color:var(--muted);letter-spacing:.02em}
+  .sw{width:13px;height:13px;border-radius:50%;flex:none}
+  .sw-in{background:var(--red);box-shadow:0 0 8px rgba(255,95,86,.55)}
+  .sw-out{background:var(--cyan);box-shadow:0 0 8px rgba(42,226,232,.55)}
+  .sw-honey{background:var(--purple);box-shadow:0 0 8px rgba(217,138,245,.55)}
+  .sw-ring{width:12px;height:12px;border-radius:50%;background:transparent;border:2px dashed var(--muted)}
+
+  /* ---------- right rail ---------- */
+  .rail{display:flex;flex-direction:column;gap:20px;min-width:0}
+  .list-panel{display:flex;flex-direction:column;padding:16px 16px 12px;min-width:0}
+  .panel-head{display:flex;align-items:center;gap:10px;padding:2px 2px 12px}
+  .panel-head svg{width:17px;height:17px;color:var(--muted)}
+  .panel-head h2{font-size:13.5px;font-weight:700;letter-spacing:.02em;color:#efedf4}
+  .events{list-style:none;display:flex;flex-direction:column}
+  .event{
+    display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:12px;
+    padding:11px 12px;border-radius:13px;cursor:pointer;position:relative;
+    transition:background .15s ease, transform .15s ease;
+  }
+  .event + .event{border-top:1px solid var(--border-soft)}
+  .event:hover,.event:focus-visible{background:rgba(255,255,255,.038);outline:none}
+  .event.is-selected{background:rgba(42,226,232,.07);box-shadow:inset 0 0 0 1px rgba(42,226,232,.25)}
+  .event.is-selected::before{content:"";position:absolute;left:-1px;top:12px;bottom:12px;width:3px;border-radius:3px;background:var(--cyan)}
+  .ev-dot{width:11px;height:11px;border-radius:50%;flex:none;box-shadow:0 0 9px currentColor}
+  .ev-dot.in{background:var(--red);color:var(--red)}
+  .ev-dot.out{background:var(--cyan);color:var(--cyan)}
+  .ev-dot.honeypot{background:var(--purple);color:var(--purple)}
+  .ev-main{min-width:0}
+  .ev-title{font-size:12.5px;font-weight:700;color:#efece4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.01em}
+  .ev-sub{font-size:10.5px;color:var(--dim);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:'Noto Sans Mono',monospace;letter-spacing:.01em}
+  .ev-chip{font-size:8.5px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;padding:3px 7px;border-radius:5px;flex:none}
+  .ev-chip.high{color:#ffb1a9;background:rgba(255,95,86,.13);border:1px solid rgba(255,95,86,.32)}
+  .ev-chip.low{color:#9fdfe3;background:rgba(42,226,232,.08);border:1px solid rgba(42,226,232,.25)}
+  .ev-chip.info{color:#c6c2d4;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14)}
+  .ev-chev{width:16px;height:16px;color:var(--dim);flex:none;transition:transform .18s ease,color .18s ease}
+  .event:hover .ev-chev,.event.is-selected .ev-chev{transform:translateX(3px);color:#c9c7d6}
+  .list-foot{padding:12px 4px 2px;font-size:11px;color:var(--dim);line-height:1.5;border-top:1px solid var(--border-soft);margin-top:4px}
+
+  .howto-panel{padding:16px 18px 14px;flex:1}
+  .howto p{font-size:12px;line-height:1.62;color:#c6c3d2;margin-bottom:11px}
+  .howto p:last-child{margin-bottom:2px}
+  .howto b{color:#f2eff8;font-weight:700}
+
+  /* ---------- footer caption ---------- */
+  .caption{display:flex;align-items:flex-start;gap:12px;margin-top:20px;padding:13px 18px;background:rgba(255,255,255,.025);border:1px solid var(--border-soft);border-radius:13px}
+  .caption svg{width:15px;height:15px;color:var(--dim);flex:none;margin-top:2px}
+  .caption p{font-size:12.5px;line-height:1.55;color:#b6b3c4;letter-spacing:.01em}
+
+  /* ---------- radar svg bits ---------- */
+  .tick{stroke:var(--ring);stroke-linecap:round}
+  .tick-label{font-family:'Montserrat';font-weight:600;fill:#a4a1b2;letter-spacing:.12em;text-anchor:middle;dominant-baseline:middle;font-size:13.5px}
+  .tick-label.big{font-size:17px;fill:#c4c1d2}
+  .ring-label{font-family:'Montserrat';font-weight:700;font-size:10px;fill:#8d8aa0;letter-spacing:.34em;text-anchor:middle;dominant-baseline:middle}
+  .night-label{font-family:'Montserrat';font-weight:600;font-size:12px;fill:#9a92b8;letter-spacing:.04em;text-anchor:middle}
+  .event{outline:none}
+  .evt{cursor:pointer;transition:transform .18s ease;transform-box:fill-box;transform-origin:center}
+  .evt:hover,.evt:focus-visible{transform:scale(1.18)}
+  .evt:focus-visible .evt-focus-ring{opacity:1}
+  .evt-focus-ring{opacity:0;transition:opacity .15s ease}
+  .evt-core{stroke:#17151d;stroke-width:2.5}
+  .evt-halo{opacity:0;transition:opacity .25s ease}
+  .evt:hover .evt-halo,.evt:focus-visible .evt-halo,.evt.is-selected .evt-halo{opacity:1}
+  .evt-halo.always{opacity:1}
+  .evt-dash{transform-box:fill-box;transform-origin:center;animation:spin 14s linear infinite;opacity:.95}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .evt-label text{font-family:'Montserrat';font-weight:600;font-size:12.5px;fill:#ece9f2;letter-spacing:.015em}
+  .evt.is-selected .evt-label rect{stroke:rgba(42,226,232,.55);fill:rgba(19,28,34,.82)}
+  .evt-label rect{fill:rgba(19,18,24,.78);stroke:rgba(255,255,255,.1);rx:9px}
+  .sweep-rotator{transform-origin:450px 450px;animation:sweepSpin 13s linear infinite;pointer-events:none}
+  @keyframes sweepSpin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+  .now-line{stroke:var(--cyan);stroke-width:2.6;stroke-linecap:round;filter:drop-shadow(0 0 6px rgba(42,226,232,.7))}
+  .now-label{font-family:'Montserrat';font-weight:800;font-style:italic;font-size:11.5px;fill:var(--cyan);letter-spacing:.22em;text-anchor:middle}
+  .ping-ring{fill:none;stroke:#2ae2e8;stroke-width:2;transform-origin:450px 450px;animation:ping 3.8s ease-out infinite;pointer-events:none;opacity:0}
+  @keyframes ping{0%{transform:scale(.16);opacity:.38}70%{opacity:.08}100%{transform:scale(.95);opacity:0}}
+  .home-body{fill:#24222a;stroke:var(--cyan);stroke-width:3.4;filter:drop-shadow(0 0 10px rgba(42,226,232,.45))}
+  .sweep-blade{stroke:#b5e6f5;stroke-width:2.8;stroke-linecap:round;filter:drop-shadow(0 0 6px rgba(159,224,244,.85))}
+  .now-line-shadow{stroke:var(--cyan);stroke-linecap:round;opacity:.35;stroke-width:8}
+
+
+
+  /* ---------- modal scrim & dialog ---------- */
+  .topbar,.rail{position:relative;z-index:60}
+  .backdrop{position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(13,12,17,.45);z-index:50;-webkit-backdrop-filter:blur(1.5px);backdrop-filter:blur(1.5px)}
+  .modal{
+    position:absolute;transform:translate(-50%,-50%);z-index:70;width:min(620px, calc(100vw - 32px));
+    background:linear-gradient(180deg,#2e2d36 0%,#282732 100%);
+    border:1px solid #44414f;border-radius:22px;
+    box-shadow:0 30px 80px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.06);
+    padding:26px 30px 22px;color:#e9e6ef;
+  }
+  .modal-head{display:flex;align-items:center;gap:13px;margin-bottom:13px}
+  .modal-dot{width:12px;height:12px;border-radius:50%;flex:none;box-shadow:0 0 10px currentColor}
+  .modal-head h3{font-size:20px;font-weight:700;letter-spacing:.01em;color:#f4f1f8}
+  .modal-lead{font-size:14.5px;line-height:1.55;color:#e5e2ee;margin-bottom:15px}
+  .modal-hr{height:1px;background:#3e3c48;margin:0 -30px 14px;flex:none}
+  .modal-table{display:grid;grid-template-columns:minmax(0,148px) minmax(0,1fr);gap:9.5px 20px;font-size:13px}
+  .modal-table dt{color:#8f8ca0;font-weight:600;letter-spacing:.02em;white-space:nowrap}
+  .modal-table dd{color:#efece5;font-weight:600;line-height:1.45}
+  .modal-table dd a.what{font-size:11px;color:var(--cyan);text-decoration:none;font-weight:600;border-bottom:1px dotted rgba(42,226,232,.4);margin-left:8px;white-space:nowrap;vertical-align:middle}
+  .modal-mean{font-size:13.5px;line-height:1.62;color:#cfccc9}
+  .modal-mean b{color:#f1eef8;font-weight:700}
+  .modal-links{display:flex;align-items:center;gap:15px;flex-wrap:wrap;font-size:12.5px;color:#8f8ca0;margin-top:13px}
+  .modal-links .lookup{color:#9b98aa;font-weight:600;letter-spacing:.02em}
+  .modal-links a{color:var(--cyan);text-decoration:none;font-weight:600;font-size:12.5px}
+  .modal-links a:hover{text-decoration:underline}
+  .modal-links .uniFi{margin-left:0}
+  .modal-foot{display:flex;justify-content:flex-end;margin-top:18px}
+  .modal-close{background:var(--cyan);color:#062026;font-weight:800;font-size:14px;letter-spacing:.02em;padding:10px 32px;border-radius:999px;border:none;cursor:pointer;transition:transform .16s ease, box-shadow .16s ease}
+  .modal-close:hover{transform:scale(1.05);box-shadow:0 0 22px rgba(42,226,232,.55)}
+  .modal-close:focus-visible{outline:2px solid #fff;outline-offset:3px}
+  .modal[hidden],.backdrop[hidden]{display:none}
+
+  @media (prefers-reduced-motion: reduce){
+    *,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important}
+    .evt-dash{animation:none}
+    .ping-ring{animation:none}
+    .sweep-rotator{animation:none}
+  }
+
+  @media (max-width:1180px){
+    .grid{grid-template-columns:1fr}
+    #radar{width:min(100%,620px)}
+    .rail{display:grid;grid-template-columns:1fr 1fr;align-items:start}
+  }
+  @media (max-width:900px){
+    .app{padding:18px 16px 26px}
+    .rail{grid-template-columns:1fr}
+    .topbar{flex-wrap:wrap}
+    #radar{width:min(100%,560px)}
+    .tick-label{font-size:15.5px}
+    .tick-label.big{font-size:19px}
+    .ring-label{font-size:11.5px;letter-spacing:.3em}
+    .night-label{font-size:11px}
+  }
+  @media (max-width:520px){
+    .legend{gap:7px 12px}
+    .event{grid-template-columns:auto minmax(0,1fr) auto}
+    .ev-chev{display:none}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="topbar">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true">
+        <circle cx="20" cy="20" r="16" fill="none" stroke="#2ae2e8" stroke-width="2.4"/>
+        <circle cx="20" cy="20" r="9.5" fill="none" stroke="#2ae2e8" stroke-width="1.4" stroke-dasharray="2 4" opacity=".75"/>
+        <circle cx="20" cy="20" r="2.6" fill="#2ae2e8"/>
+        <line x1="20" y1="20" x2="31.5" y2="10.5" stroke="#2ae2e8" stroke-width="2.2" stroke-linecap="round"/>
+        <circle cx="14.5" cy="27.5" r="2.2" fill="#ff5f56"/>
+      </svg>
+      <div>
+        <h1>The last 24 hours, as a radar</h1>
+        <div class="sub">Network &amp; threat events · live view</div>
+      </div>
+    </div>
+    <div class="top-meta">
+      <span class="live"><span class="live-dot"></span>Live</span>
+      <span class="clock" id="clock">--:--:--</span>
+    </div>
+  </header>
+
+  <main class="grid">
+    <section class="panel radar-panel" aria-label="Radar of events in the last 24 hours">
+      <div class="radar-wrap" id="radarWrap">
+        <svg id="radar" viewBox="20 20 860 860" role="img"
+             aria-label="24-hour radar: events plotted around a clock face, midnight at the top. Night is shaded. Time runs clockwise."></svg>
+        <div class="tooltip" id="tooltip" role="status" aria-live="polite"></div>
+      </div>
+      <div class="radar-foot">
+        <p class="summary" id="summary"></p>
+        <ul class="legend" aria-label="Legend">
+          <li><span class="sw sw-in"></span>Came in</li>
+          <li><span class="sw sw-out"></span>Went out</li>
+          <li><span class="sw sw-honey"></span>Honeypot</li>
+          <li><span class="sw sw-ring"></span>Dashed ring: worth a look</li>
+        </ul>
+      </div>
+    </section>
+
+    <aside class="rail">
+      <section class="panel list-panel" aria-labelledby="listTitle">
+        <div class="panel-head">
+          <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M3 5h14M3 10h14M3 15h9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+          <h2 id="listTitle">In the last 24 hours</h2>
+        </div>
+        <ol class="events" id="events"></ol>
+        <p class="list-foot">Click a row for the full detail. Showing the last 24 hours.</p>
+      </section>
+
+      <section class="panel howto-panel" aria-labelledby="howtoTitle">
+        <div class="panel-head">
+          <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <circle cx="10" cy="10" r="7.4" stroke="currentColor" stroke-width="1.7"/>
+            <path d="M7.4 7.7c.1-1.7 1.5-2.8 2.7-2.8 1.6 0 2.8 1.1 2.8 2.5 0 1.8-1.5 2.2-2.5 2.9-.4.4-.5.8-.5 1.4"
+                  stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+            <circle cx="10" cy="14.7" r="1.05" fill="currentColor"/>
+          </svg>
+          <h2 id="howtoTitle">How to read it</h2>
+        </div>
+        <div class="howto">
+          <p><b>Around:</b> time of day, midnight at the top, now where the hand is. The shaded part is night, from sunset to sunrise.</p>
+          <p><b>Inward:</b> how far it got. Outer ring, the gateway dropped it. Middle ring, it reached an open door, which today means the Plex port forward. Inner ring, it reached one of your devices or Home Assistant itself.</p>
+          <p><b>Color:</b> red came in, blue went out from a device you own, purple touched the honeypot. A dashed ring marks an event worth a look: a honeypot hit, a Very High threat, or one of your own devices opening the connection.</p>
+          <p><b>Only</b> the last 24 hours are shown. The Alerts tab keeps the last 40 events.</p>
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <footer class="caption">
+    <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+      <circle cx="10" cy="10" r="7.6" stroke="currentColor" stroke-width="1.6"/>
+      <path d="M10 9.2v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+      <circle cx="10" cy="6.4" r="1.15" fill="currentColor"/>
+    </svg>
+    <p>Time runs around the clock face, midnight at the top and the hand at now. Distance from the middle is how far something got: the outer ring was stopped at the internet edge, the middle ring reached an open door on the gateway, the inner ring reached one of your devices. Hover a dot for the detail.</p>
+  </footer>
+</div>
+
+
+<div class="backdrop" id="backdrop" hidden></div>
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" hidden>
+  <div class="modal-head"><span class="modal-dot" id="modalDot"></span><h3 id="modalTitle"></h3></div>
+  <p class="modal-lead" id="modalLead"></p>
+  <hr class="modal-hr">
+  <dl class="modal-table" id="modalTable"></dl>
+  <hr class="modal-hr">
+  <p class="modal-mean" id="modalMean"></p>
+  <p class="modal-links" id="modalLinks"></p>
+  <div class="modal-foot"><button class="modal-close" id="modalClose">Close</button></div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ================= scene data ================= */
+  var CX = 450, CY = 450, R = 365;
+  var SUNRISE = 112.5;      // degrees clockwise from top (~7:30 AM)
+  var SUNSET  = 245;        // degrees clockwise from top (~4:20 PM)
+  var NOW_HOURS = 14.2333;  // 2:14 PM
+  var NOW_DEG = NOW_HOURS * 15;
+
+  var EVENTS = [
+    { id:'e1', day:'Today', time:'1:04 PM', hours:13.0667, dir:'out', severity:'low', worth:true,
+      title:'Threat alert, Low', sub:'The_White_Tower out to US',
+      detail:'ETPRO MALWARE CMachineRMS Raw x64 Structure',
+      r:160, core:8.5, label:{side:'left', dx:-24, dy:5},
+      modal:{
+        title:'Threat alert, Low',
+        lead:'The_White_Tower opened a connection to US, port 443, rated Low. It matched the rule ETPRO MALWARE CMachineRMS Raw x64 Structure and was allowed.',
+        rows:[
+          ['When','Today, 1:04 PM'],
+          ['How far it got','Reached a device'],
+          ['Rule','ETPRO MALWARE CMachineRMS Raw x64 Structure'],
+          ['Category','Malware'],
+          ['Direction','Outgoing'],
+          ['Device','The_White_Tower'],
+          ['Port','443 TCP'],
+          ['Gateway did','Allowed'],
+          ['Severity score','3 of 10']
+        ],
+        ruleWhatItIs:true,
+        mean:'A low-rated outbound connection from one of your own devices. Worth a glance while it is low, not a reason to react on its own.',
+        links:null
+      } },
+    { id:'e2', day:'Today', time:'11:04 AM', hours:11.0667, dir:'in', severity:'high', worth:false,
+      title:'Threat alert, High', sub:'CA in to NREM',
+      detail:'ET SCAN Suspicious User-Agent Containing Web Scan/er Likely',
+      r:293, core:9.5, label:{side:'below', dy:34},
+      modal:{
+        title:'Threat alert, High',
+        lead:'CA 85.217.149.12 reached NREM on port 32400, rated High. It matched the rule ET SCAN Suspicious User-Agent Containing Web Scan/er Likely Web Scanner and was allowed.',
+        rows:[
+          ['When','Today, 11:04 AM'],
+          ['How far it got','Reached an open door on the gateway'],
+          ['Rule','ET SCAN Suspicious User-Agent Containing Web Scan/er Likely Web Scanner'],
+          ['Category','Scanning Activity'],
+          ['Direction','Incoming'],
+          ['Device','NREM - 192.168.1.34'],
+          ['Other end','85.217.149.12 - CA'],
+          ['Port','32400 TCP'],
+          ['Gateway did','Allowed'],
+          ['Severity score','7 of 10']
+        ],
+        ruleWhatItIs:true,
+        mean:'Routine when it is a scanner probing the open Plex port. No action unless the same address keeps coming back; then block it in UniFi.',
+        lookupIp:'85.217.149.12'
+      } },
+    { id:'e3', day:'Yesterday', time:'9:18 PM', hours:21.3, dir:'in', severity:'low', worth:false,
+      title:'Failed Home Assistant login', sub:'HA login failed',
+      detail:'Failed login on the Home Assistant companion app',
+      r:135, core:8, label:{side:'left', dx:-22, dy:-9},
+      modal:{
+        title:'Failed Home Assistant login',
+        lead:'Someone failed to log in to Home Assistant from 172.17.0.28.',
+        rows:[
+          ['When','Yesterday, 9:18 PM'],
+          ['How far it got','Reached Home Assistant itself'],
+          ['Direction','Incoming'],
+          ['Device','Home Assistant'],
+          ['Other end','172.17.0.28']
+        ],
+        ruleWhatItIs:false,
+        mean:'The address is the Docker network on NREM, so the attempt came through a proxy on NREM and the real source is not recorded. One or two failed logins is usually a mistyped password. A run of them from an address you do not know means someone is guessing.',
+        lookupIp:null
+      } },
+    { id:'e4', day:'Yesterday', time:'8:03 PM', hours:20.05, dir:'out', severity:'high', worth:true,
+      title:'Threat alert, High', sub:'NREM out to GB',
+      detail:'GPL WEB_SERVER 403 Forbidden',
+      r:140, core:9, label:{side:'left', dx:-25, dy:21},
+      modal:{
+        title:'Threat alert, High',
+        lead:'NREM opened a connection to GB 134.215.6.188, port 12520, rated High. It matched the rule GPL WEB_SERVER 403 Forbidden and was allowed.',
+        rows:[
+          ['When','Yesterday, 8:03 PM'],
+          ['How far it got','Reached a device'],
+          ['Rule','GPL WEB_SERVER 403 Forbidden'],
+          ['Category','Web Infrastructure Servers'],
+          ['Direction','Outgoing'],
+          ['Device','NREM - 192.168.1.34'],
+          ['Other end','134.215.6.188 - 217.146.80.122 - GB'],
+          ['Port','12520 TCP'],
+          ['Gateway did','Allowed'],
+          ['Severity score','7 of 10']
+        ],
+        ruleWhatItIs:true,
+        mean:'This is the serious case: one of your own devices opened the connection. If you do not recognise the destination, disconnect the device and scan it. A 403 or similar reply from a known service is usually harmless.',
+        lookupIp:'217.146.80.122'
+      } }
+  ];
+
+  var DIR_COLOR = { in:'#ff5f56', out:'#2ae2e8', honeypot:'#d98af5' };
+  var DIR_GLOW  = { in:'rgba(255,95,86,', out:'rgba(42,226,232,', honeypot:'rgba(217,138,245,' };
+  var SEV_LABEL = { high:'High', low:'Low', info:'Info' };
+
+  function degToRad(d){ return d * Math.PI / 180; }
+  function pt(deg, r){
+    var a = degToRad(deg);
+    return [CX + r * Math.sin(a), CY - r * Math.cos(a)];
+  }
+  function polarPath(degA, degB, r){
+    var p1 = pt(degA, r), p2 = pt(degB, r);
+    var largeArc = Math.abs(degB - degA) > 180 ? 1 : 0;
+    return 'M ' + CX + ' ' + CY + ' L ' + p1[0].toFixed(2) + ' ' + p1[1].toFixed(2) +
+           ' A ' + r + ' ' + r + ' 0 ' + largeArc + ' 1 ' + p2[0].toFixed(2) + ' ' + p2[1].toFixed(2) + ' Z';
+  }
+
+  var svg = document.getElementById('radar');
+  var NS = 'http://www.w3.org/2000/svg';
+  function el(name, attrs, parent){
+    var n = document.createElementNS(NS, name);
+    if (attrs) for (var k in attrs) n.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(n);
+    return n;
+  }
+  function text(parent, attrs, str){
+    var t = el('text', attrs, parent);
+    t.textContent = str;
+    return t;
+  }
+
+  /* ================= defs ================= */
+  var defs = el('defs', null, svg);
+
+  var nightGrad = el('linearGradient', {id:'nightGrad', x1:'0', y1:'0', x2:'1', y2:'1'}, defs);
+  el('stop', {offset:'0%', 'stop-color':'#524c6d'}, nightGrad);
+  el('stop', {offset:'100%', 'stop-color':'#3e3a53'}, nightGrad);
+
+  var dayGrad = el('radialGradient', {id:'dayGrad', cx:'50%', cy:'50%', r:'72%'}, defs);
+  el('stop', {offset:'0%', 'stop-color':'#35333d'}, dayGrad);
+  el('stop', {offset:'78%', 'stop-color':'#2e2d35'}, dayGrad);
+  el('stop', {offset:'100%', 'stop-color':'#2a2931'}, dayGrad);
+
+  var coneGrad = el('radialGradient', {id:'coneGrad', cx:'50%', cy:'50%', r:'54%'}, defs);
+  el('stop', {offset:'12%', 'stop-color':'rgba(42,226,232,.34)'}, coneGrad);
+  el('stop', {offset:'58%', 'stop-color':'rgba(42,226,232,.13)'}, coneGrad);
+  el('stop', {offset:'100%', 'stop-color':'rgba(42,226,232,0)'}, coneGrad);
+
+  var homeGlow = el('radialGradient', {id:'homeGlow', cx:'50%', cy:'50%', r:'50%'}, defs);
+  el('stop', {offset:'0%', 'stop-color':'rgba(42,226,232,.28)'}, homeGlow);
+  el('stop', {offset:'100%', 'stop-color':'rgba(42,226,232,0)'}, homeGlow);
+
+  EVENTS.forEach(function(ev){
+    ['in','out','honeypot'].forEach(function(d){
+      var g = el('radialGradient', {id:'halo-' + d, cx:'50%', cy:'50%', r:'50%'}, defs);
+      el('stop', {offset:'0%', 'stop-color': DIR_GLOW[d] + '.5)'}, g);
+      el('stop', {offset:'55%', 'stop-color': DIR_GLOW[d] + '.22)'}, g);
+      el('stop', {offset:'100%', 'stop-color': DIR_GLOW[d] + '0)'}, g);
+    });
+  });
+
+  /* ================= clock face ================= */
+  // base circle (day)
+  el('circle', {cx:CX, cy:CY, r:R, fill:'url(#dayGrad)', stroke:'#6e6a7d', 'stroke-width':1.5}, svg);
+
+  // night wedge
+  el('path', {d: polarPath(SUNSET, SUNRISE, R), fill:'url(#nightGrad)'}, svg);
+
+  // dotted rings
+  [105, 175, 255].forEach(function(r){
+    el('circle', {cx:CX, cy:CY, r:r, fill:'none', stroke:'#a5a2b3', 'stroke-width':1.3,
+      'stroke-dasharray':'2.2 7', opacity:.5}, svg);
+  });
+
+  // ticks + labels
+  var LABELS = {0:'12 AM', 3:'3', 6:'6 AM', 9:'9', 12:'12 PM', 15:'3', 18:'6 PM', 21:'9'};
+  for (var h = 0; h < 24; h++){
+    var deg = h * 15;
+    var major = h % 3 === 0;
+    var p1 = pt(deg, R), p2 = pt(deg, R + (major ? 13 : 8));
+    el('line', {x1:p1[0], y1:p1[1], x2:p2[0], y2:p2[1],
+      class:'tick', 'stroke-width': major ? 2.2 : 1.4, opacity: major ? .85 : .5}, svg);
+    if (major){
+      var lp = pt(deg, R + 26);
+      var cardinal = (h === 0 || h === 6 || h === 12 || h === 18);
+      text(svg, {x:lp[0], y:lp[1], class: 'tick-label' + (cardinal ? ' big' : '')}, LABELS[h]);
+    }
+  }
+
+  // ring labels (lower-right day wedge)
+  var ringLabels = [ ['DEVICES', 131, 140], ['GATEWAY', 131, 218], ['INTERNET EDGE', 131, 312] ];
+  ringLabels.forEach(function(rl){
+    var lp = pt(rl[1], rl[2]);
+    text(svg, {x:lp[0], y:lp[1], class:'ring-label'}, rl[0]);
+  });
+
+  // night label
+  var nl = pt(0, 298);
+  text(svg, {x:nl[0], y:nl[1], class:'night-label'}, 'night');
+
+  /* ================= sweep cone + now hand ================= */
+  // radar ping from the center
+  el('circle', {cx:CX, cy:CY, r:R, class:'ping-ring'}, svg);
+
+  // cone (daylight sweep)
+  el('path', {d: polarPath(196.5, 230.5, R), fill:'url(#coneGrad)'}, svg);
+
+  // rotating sweep: thin blade + stepped fading trail
+  var sweep = el('g', {class:'sweep-rotator'}, svg);
+  var trailBands = [
+    [0,  8.5, 0.52],
+    [8.5, 8.5, 0.42],
+    [17,  8.5, 0.33],
+    [25.5, 8.5, 0.26],
+    [34,  11,  0.20]
+  ];
+  trailBands.forEach(function(b){
+    var a0 = -(b[0] + b[1]), a1 = -b[0];
+    el('path', {d: polarPath(a0, a1, R), fill:'#7ca0c4', 'fill-opacity': b[2]}, sweep);
+  });
+  var bladeTip = pt(0, R + 6);
+  el('line', {x1:CX, y1:CY, x2:bladeTip[0], y2:bladeTip[1], class:'sweep-blade'}, sweep);
+
+  // thin now line
+  var hl = pt(NOW_DEG, 74), ht = pt(NOW_DEG, R + 16);
+  el('line', {x1:hl[0], y1:hl[1], x2:ht[0], y2:ht[1], class:'now-line-shadow'}, svg);
+  el('line', {x1:hl[0], y1:hl[1], x2:ht[0], y2:ht[1], class:'now-line'}, svg);
+
+  // "now" label at tip
+  var nlp = pt(NOW_DEG, R + 42);
+  text(svg, {x:nlp[0], y:nlp[1], class:'now-label'}, 'now');
+
+  /* ================= HOME center ================= */
+  el('circle', {cx:CX, cy:CY, r:92, fill:'url(#homeGlow)'}, svg);
+  var homeG = el('g', {class:'home'}, svg);
+  el('circle', {cx:CX, cy:CY, r:66, class:'home-body'}, homeG);
+  el('path', {d: 'M ' + (CX-23) + ' ' + (CY-4) + ' L ' + CX + ' ' + (CY-26) + ' L ' + (CX+23) + ' ' + (CY-4),
+    fill:'none', stroke:'#ece9f2', 'stroke-width':3.6, 'stroke-linecap':'round', 'stroke-linejoin':'round'}, homeG);
+  el('path', {d: 'M ' + (CX-15) + ' ' + (CY-4) + ' V ' + (CY+16) + ' H ' + (CX+15) + ' V ' + (CY-4),
+    fill:'none', stroke:'#ece9f2', 'stroke-width':3.6, 'stroke-linecap':'round', 'stroke-linejoin':'round'}, homeG);
+  text(homeG, {x:CX, y:CY+40, 'text-anchor':'middle', 'font-size':15, 'font-weight':700,
+    fill:'#c9c5d6', 'font-family':'Montserrat', 'letter-spacing':'0.34em'}, 'HOME');
+
+  /* ================= events ================= */
+  var evGroups = {};
+  EVENTS.forEach(function(ev){
+    ev.deg = ev.hours * 15;
+    var p = pt(ev.deg, ev.r);
+    ev.x = p[0]; ev.y = p[1];
+    var color = DIR_COLOR[ev.dir];
+    var g = el('g', {class:'evt', tabindex:'0', role:'button', 'aria-pressed':'false',
+      'aria-label': ev.title + '. ' + ev.day + ', ' + ev.time + '. ' + ev.sub + (ev.worth ? '. Worth a look' : '')}, svg);
+    evGroups[ev.id] = g;
+
+    // halo (high severity) — soft radial glow behind everything
+    if (ev.severity === 'high'){
+      el('circle', {cx:ev.x, cy:ev.y, r:27, fill:'url(#halo-' + ev.dir + ')', class:'evt-halo always'}, g);
+    } else {
+      el('circle', {cx:ev.x, cy:ev.y, r:24, fill:'url(#halo-' + ev.dir + ')', class:'evt-halo'}, g);
+    }
+    // dashed "worth a look" ring
+    if (ev.worth){
+      el('circle', {cx:ev.x, cy:ev.y, r:18.5, fill:'none', stroke:color, 'stroke-width':2.2,
+        'stroke-dasharray':'4.5 5.5', class:'evt-dash'}, g);
+    }
+    // decorative focus ring (keyboard)
+    el('circle', {cx:ev.x, cy:ev.y, r:22.5, fill:'none', stroke:'#fff', 'stroke-width':1.4, 'stroke-dasharray':'3 4',
+      class:'evt-focus-ring', opacity:.85}, g);
+    // core
+    el('circle', {cx:ev.x, cy:ev.y, r:ev.core, fill:color, class:'evt-core',
+      style:'filter:drop-shadow(0 0 7px ' + DIR_GLOW[ev.dir] + '.75)'}, g);
+    el('circle', {cx:ev.x - ev.core*0.28, cy:ev.y - ev.core*0.32, r:ev.core*0.3, fill:'#ffffff', opacity:.9}, g);
+    // label pill
+    var labelG = el('g', {class:'evt-label'}, g);
+    var lspec = ev.label;
+    var lx, ly, anchor;
+    if (lspec.side === 'left'){ anchor='end'; lx = ev.x + lspec.dx; ly = ev.y + lspec.dy; }
+    else if (lspec.side === 'right'){ anchor='start'; lx = ev.x + lspec.dx; ly = ev.y + lspec.dy; }
+    else { anchor='middle'; lx = ev.x; ly = ev.y + lspec.dy; }
+    var t = text(labelG, {x:lx, y:ly, 'text-anchor':anchor, 'dominant-baseline':'central'}, ev.sub);
+    var bb = t.getBBox();
+    var padX = 10, padY = 6;
+    el('rect', {x:bb.x - padX, y:bb.y - padY, width:bb.width + padX*2, height:bb.height + padY*2, rx:9}, labelG);
+    labelG.insertBefore(labelG.querySelector('rect'), t); // ensure pill behind text
+    // raise events above sweep & labels
+    svg.appendChild(g);
+
+    // ============ interactivity ============
+    var onEnter = function(){ showTooltip(ev); };
+    var onLeave = function(){ hideTooltip(); };
+    g.addEventListener('mouseenter', onEnter);
+    g.addEventListener('mouseleave', onLeave);
+    g.addEventListener('focus', onEnter);
+    g.addEventListener('blur', onLeave);
+    g.addEventListener('click', function(){ openModal(ev, g); });
+    g.addEventListener('keydown', function(e){
+      if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); openModal(ev, g); }
+    });
+  });
+
+  /* ================= right list ================= */
+  var list = document.getElementById('events');
+  var rows = {};
+  EVENTS.forEach(function(ev, idx){
+    var li = document.createElement('li');
+    li.className = 'event';
+    li.tabIndex = 0;
+    li.setAttribute('role','button');
+    li.setAttribute('aria-pressed','false');
+    li.setAttribute('aria-label', 'Event at ' + ev.time + ': ' + ev.title);
+
+    var sevChip = ev.severity === 'high' ? '<span class="ev-chip high">High</span>'
+                : ev.severity === 'low'  ? '<span class="ev-chip low">Low</span>'
+                : '<span class="ev-chip info">Info</span>';
+    var dirLabel = ev.dir === 'in' ? 'came in' : 'went out';
+    li.innerHTML =
+      '<span class="ev-dot ' + ev.dir + '" title="' + dirLabel + '"></span>' +
+      '<div class="ev-main">' +
+        '<div class="ev-title">' + ev.day + ', ' + ev.time + ' &middot; ' + ev.title + '</div>' +
+        '<div class="ev-sub">' + ev.sub + ' &middot; ' + ev.detail + '</div>' +
+      '</div>' +
+      sevChip +
+      '<svg class="ev-chev" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+    list.appendChild(li);
+    rows[ev.id] = li;
+
+    li.addEventListener('mouseenter', function(){ highlight(ev.id, true); });
+    li.addEventListener('mouseleave', function(){ highlight(ev.id, false); });
+    li.addEventListener('focus', function(){ highlight(ev.id, true); });
+    li.addEventListener('blur', function(){ highlight(ev.id, false); });
+    li.addEventListener('click', function(){ openModal(ev, li); });
+    li.addEventListener('keydown', function(e){
+      if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); openModal(ev, li); }
+    });
+  });
+
+  /* ================= tooltip ================= */
+  var tooltip = document.getElementById('tooltip');
+  var wrap = document.getElementById('radarWrap');
+
+  function showTooltip(ev){
+    var sev = ev.severity === 'high' ? '<span class="tt-chip ev-chip high">High threat</span>'
+            : ev.severity === 'low'  ? '<span class="tt-chip ev-chip low">Low threat</span>'
+            : '<span class="tt-chip ev-chip info">Info</span>';
+    tooltip.innerHTML =
+      '<div class="tt-title"><span class="ev-dot ' + ev.dir + '" style="display:inline-block"></span>' + ev.sub + '</div>' +
+      '<div class="tt-time">' + ev.day + ', ' + ev.time + ' &middot; ' + (ev.dir === 'in' ? 'came in' : 'went out') + '</div>' +
+      '<div class="tt-detail">' + ev.detail + '</div>' +
+      sev +
+      (ev.worth ? '<div style="margin-top:6px;font-size:10px;color:#c9a6d6">&#9673; Worth a look</div>' : '');
+    tooltip.hidden = false;
+    tooltip.classList.add('show');
+
+    var wrapRect = wrap.getBoundingClientRect();
+    var svgRect = svg.getBoundingClientRect();
+    var vbX = 20, vbY = 20, vbS = 860;
+    var cx = svgRect.left - wrapRect.left + ((ev.x - vbX) / vbS) * svgRect.width;
+    var cy = svgRect.top - wrapRect.top + ((ev.y - vbY) / vbS) * svgRect.height;
+
+    var tw = tooltip.offsetWidth, th = tooltip.offsetHeight;
+    var left = cx - tw/2;
+    left = Math.max(8, Math.min(left, wrapRect.width - tw - 8));
+    var top = cy - th - 26;
+    if (top < 8) top = cy + 30;
+    tooltip.style.left = left + 'px';
+    tooltip.style.top = top + 'px';
+  }
+  function hideTooltip(){
+    tooltip.classList.remove('show');
+    tooltip.hidden = true;
+  }
+
+  /* ================= selection & modal ================= */
+  function highlightFor(id){
+    Object.keys(evGroups).forEach(function(k){
+      var on = k === id;
+      evGroups[k].classList.toggle('is-selected', on);
+      evGroups[k].setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    Object.keys(rows).forEach(function(k){
+      var on = k === id;
+      rows[k].classList.toggle('is-selected', on);
+      rows[k].setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+  function highlight(id, on){
+    var ev = EVENTS.find(function(e){ return e.id === id; });
+    if (!ev) return;
+    evGroups[id].style.transform = on ? 'scale(1.18)' : '';
+  }
+
+  function escHtml(s){
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  var modal       = document.getElementById('modal');
+  var backdrop    = document.getElementById('backdrop');
+  var modalDot    = document.getElementById('modalDot');
+  var modalTitle  = document.getElementById('modalTitle');
+  var modalLead   = document.getElementById('modalLead');
+  var modalTable  = document.getElementById('modalTable');
+  var modalMean   = document.getElementById('modalMean');
+  var modalLinks  = document.getElementById('modalLinks');
+  var modalClose  = document.getElementById('modalClose');
+
+  var openEventId = null;
+  var lastTrigger = null;
+
+  function openModal(ev, trigger){
+    openEventId = ev.id;
+    lastTrigger = trigger || null;
+    highlightFor(ev.id);
+    hideTooltip();
+
+    modalDot.className = 'modal-dot ' + ev.dir;
+    modalDot.style.background = DIR_COLOR[ev.dir];
+    modalDot.style.color = DIR_COLOR[ev.dir];
+    modalTitle.textContent = ev.modal.title;
+    modalLead.textContent = ev.modal.lead;
+
+    modalTable.innerHTML = ev.modal.rows.map(function(row){
+      var label = row[0], value = row[1];
+      var isRule = (label === 'Rule' && ev.modal.ruleWhatItIs);
+      return '<dt>' + escHtml(label) + '</dt><dd>' + escHtml(value) +
+             (isRule ? '<a class="what" href="#" role="link">what is it?</a>' : '') + '</dd>';
+    }).join('');
+
+    modalMean.innerHTML = '<b>What it means.</b> ' + escHtml(ev.modal.mean);
+
+    if (ev.modal.lookupIp){
+      var ip = ev.modal.lookupIp;
+      modalLinks.innerHTML =
+        '<span class="lookup">Look up ' + escHtml(ip) + ':</span>' +
+        '<a href="https://www.abuseipdb.com/check/' + encodeURIComponent(ip) + '" target="_blank" rel="noopener">AbuseIPDB</a>' +
+        '<a href="https://greynoise.io/community/' + encodeURIComponent(ip) + '" target="_blank" rel="noopener">GreyNoise</a>' +
+        '<a href="https://www.shodan.io/host/' + encodeURIComponent(ip) + '" target="_blank" rel="noopener">Shodan</a>' +
+        '<a href="https://www.virustotal.com/gui/ip-address/' + encodeURIComponent(ip) + '/details" target="_blank" rel="noopener">VirusTotal</a>' +
+        '<a class="uniFi" href="#">UniFi security log</a>';
+    } else {
+      modalLinks.innerHTML = '<a class="uniFi" href="#">UniFi security log</a>';
+    }
+
+    var panel = document.querySelector('.radar-panel');
+    var app = document.querySelector('.app');
+    var rect = panel.getBoundingClientRect();
+    var appRect = app.getBoundingClientRect();
+    modal.style.left = (rect.left - appRect.left + rect.width/2) + 'px';
+    modal.style.top  = (rect.top - appRect.top + rect.height/2) + 'px';
+
+    backdrop.hidden = false;
+    modal.hidden = false;
+    modalClose.focus();
+  }
+  function closeModal(){
+    modal.hidden = true;
+    backdrop.hidden = true;
+    openEventId = null;
+    highlightFor(null);
+    if (lastTrigger && lastTrigger.focus) lastTrigger.focus();
+    lastTrigger = null;
+  }
+
+  modalClose.addEventListener('click', closeModal);
+  backdrop.addEventListener('click', closeModal);
+  document.addEventListener('keydown', function(e){
+    if (e.key === 'Escape' && !modal.hidden) closeModal();
+  });
+  modal.addEventListener('keydown', function(e){
+    if (e.key !== 'Tab') return;
+    var focusables = modal.querySelectorAll('button, a[href]');
+    if (!focusables.length) return;
+    var first = focusables[0], last = focusables[focusables.length - 1];
+    if (e.shiftKey && document.activeElement === first){ last.focus(); e.preventDefault(); }
+    else if (!e.shiftKey && document.activeElement === last){ first.focus(); e.preventDefault(); }
+  });
+  // block the decorative links from navigating away on a mock
+  modalLinks.addEventListener('click', function(e){
+    var a = e.target.closest('a');
+    if (a && a.getAttribute('href') === '#'){ e.preventDefault(); }
+  });
+  modalTable.addEventListener('click', function(e){
+    var a = e.target.closest('a');
+    if (a && a.getAttribute('href') === '#'){ e.preventDefault(); }
+  });
+
+  /* ================= summary + clock ================= */
+  var worth = EVENTS.filter(function(e){ return e.worth; }).length;
+  document.getElementById('summary').innerHTML =
+    '<b>' + EVENTS.length + ' events</b> in the last 24 hours, <b>' + worth + ' worth a look</b>. Click a dot for the detail.';
+
+  var clock = document.getElementById('clock');
+  function tickClock(){
+    var d = new Date();
+    var pad = function(n){ return String(n).padStart(2, '0'); };
+    clock.textContent = pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+  }
+  tickClock();
+  setInterval(tickClock, 1000);
+
+
+  /* demo hook: ?demo=<eventId> opens the detail modal for that event */
+  var demoId = new URLSearchParams(location.search).get('demo');
+  if (demoId){
+    var demoEv = EVENTS.find(function(e){ return e.id === demoId; });
+    if (demoEv) openModal(demoEv, null);
+  }
+
+})();
+</script>
+</body>
+</html>

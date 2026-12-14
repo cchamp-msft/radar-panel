@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>radar-panel — design system control</title>
+<!-- Import the control: the styles scope under [data-radar-panel],
+     so they never collide with the host design system. -->
+<link rel="stylesheet" href="../src/radar-panel.css">
+<style>
+  :root{
+    --page-bg:#141318; --page-card:#17161c; --page-border:#2c2a35;
+    --page-text:#d9d6e2; --page-muted:#8f8c9e; --brand:#2ae2e8;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;background:
+    radial-gradient(1100px 700px at 50% -10%, #1d1c26 0%, var(--page-bg) 65%);
+    color:var(--page-text);
+    font-family:'Montserrat','Noto Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+    -webkit-font-smoothing:antialiased;}
+  .wrap{max-width:1200px;margin:0 auto;padding:44px 24px 80px}
+  .eyebrow{font-size:11px;font-weight:800;letter-spacing:.22em;text-transform:uppercase;color:var(--brand)}
+  h1{font-size:30px;font-weight:800;letter-spacing:.01em;color:#f0eef5;margin:10px 0 8px}
+  .lede{font-size:14px;line-height:1.65;color:var(--page-muted);max-width:70ch;margin-bottom:34px}
+  section.demo{margin:0 auto 56px;max-width:1080px}
+  .demo-head{display:flex;align-items:baseline;justify-content:space-between;gap:14px;margin-bottom:16px}
+  .demo-head h2{font-size:16px;font-weight:700;letter-spacing:.03em;color:#efedf4}
+  .demo-head span{font-size:11px;color:var(--page-muted);font-family:'Noto Sans Mono',monospace}
+  .frame{background:var(--page-card);border:1px solid var(--page-border);border-radius:24px;padding:18px;overflow:hidden}
+  .frame.theme-light{--radar-bg:#f4f3f7;--radar-panel:#ffffff;--radar-panel-2:#f7f6fa;--radar-inset:#eceaf2;
+    --radar-border:#e1dfea;--radar-border-soft:#e9e7f0;--radar-text:#232129;--radar-muted:#5c586e;--radar-dim:#8b879d;
+    --radar-ring:#7d7a8c;--radar-radius:18px;--radar-home-bg:#eceaf4;--radar-night-a:#c9c3d8;--radar-night-b:#b9b3cb;
+    --radar-day-a:#e6e3ee;--radar-day-b:#d9d6e4;--radar-home-text:#4d4960;--radar-shadow:0 16px 34px rgba(60,55,80,.16);
+    color:var(--radar-text)}
+  .frame.theme-light .summary b{color:#17151d}
+  .frame.theme-light .ev-title{color:#211f2b}
+  .frame.theme-light .ev-sub{color:#7d7a8e}
+  .frame.theme-light .howto,.frame.theme-light .howto p{color:#5a576c}
+  .frame.theme-light .howto b{color:#2a2836}
+  .frame.theme-light .panel-head h2{color:#272532}
+  .frame.theme-light .brand h1{color:#201e2b}
+  .frame.theme-light .caption,.frame.theme-light .caption p{color:#6d6a7e}
+  .frame.theme-light .legend li{color:#5c586e}
+  .frame.theme-light .live{color:#137a80;background:rgba(42,226,232,.18);border-color:rgba(42,226,232,.5)}
+  .frame.theme-light .tooltip{background:#1d1b24;color:#eceaf2;border-color:#34323f}
+  .frame.theme-light .modal{background:linear-gradient(180deg,#ffffff 0%,#f4f2f8 100%);border-color:#e0dde8;box-shadow:0 26px 60px rgba(46,42,66,.35);color:#26232f}
+  .frame.theme-light .modal-head h3,.frame.theme-light .modal-table dt,.frame.theme-light .modal-mean b{color:#2b2836}
+  .frame.theme-light .modal-lead,.frame.theme-light .modal-mean{color:#4c485e}
+  .frame.theme-light .modal-table dd{color:#2c2a36}
+  .frame.theme-light .modal-hr{background:#e4e2ea}
+  .frame.theme-light .modal-table dt{color:#6d6a80}
+  .frame.theme-light .modal-links,.frame.theme-light .modal-links .lookup{color:#6d6a80}
+  .frame.theme-light .modal-close{background:#133340;color:#e8fbfd}
+  .frame.theme-light .backdrop{background:rgba(30,28,38,.4)}
+  .frame.theme-light .tooltip .tt-time,.frame.theme-light .tooltip .tt-detail{color:#b9b5c8}
+  .demo-note{font-size:12px;color:var(--page-muted);line-height:1.6;margin:14px 4px 0;max-width:70ch}
+  .api-docs{font-size:12px;line-height:1.55;color:var(--page-muted);border-top:1px solid var(--page-border);padding-top:22px;margin-top:10px}
+  .api-docs h3{font-size:11px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--brand);margin:18px 0 8px}
+  .api-docs p{margin:0 0 9px}
+  code{font-family:'Noto Sans Mono',monospace;font-size:11px;color:#d7d3e4;background:#211f29;border:1px solid #302e3a;border-radius:6px;padding:2px 6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="eyebrow">radar-panel · design system control</p>
+  <h1>The 24-hour radar</h1>
+  <p class="lede">
+    A self-contained, themeable SVG radar control for network / threat events.
+    Import <code>src/radar-panel.css</code> and <code>src/radar-panel.js</code>, point
+    <code>RadarPanel.mount(el, options)</code> at a root element, and pass an
+    <code>events</code> array — no build step, no dependencies. Everything is scoped under
+    <code>[data-radar-panel]</code> and reads CSS custom-property tokens, so it adopts your design system's tokens instead of hardcoding colors.
+  </p>
+
+  <section class="demo">
+    <div class="demo-head"><h2>1 · Default dark theme</h2><span>src/radar-panel.css + radar-panel.js</span></div>
+    <div class="frame" id="demo-dark"></div>
+    <p class="demo-note">The control renders itself: header, radar, events rail, caption, tooltip, detail modal and live clock.</p>
+  </section>
+
+  <section class="demo">
+    <div class="demo-head"><h2>2 · Light theme — via custom properties</h2><span>same control, different tokens</span></div>
+    <div class="frame theme-light" id="demo-light" style="background:#f4f3f7;color-scheme:light"></div>
+    <p class="demo-note">Override any <code>--radar-*</code> token on the root (or a parent) and the whole control changes its look — panels, gradients, text, tokens.</p>
+  </section>
+
+  <section class="demo api-docs">
+    <h3>Mount</h3>
+    <p><code>const radar = RadarPanel.mount(rootEl, options)</code> — returns <code>{ root, destroy() }</code>. Root is a plain element you own; the control fills it. Empty root → throw with a clear message; invalid event schema → throw.</p>
+    <h3>Options (all optional)</h3>
+    <p><code>events</code> (required) · <code>nowHours</code> (<code>14.2333</code>, or <code>"live"</code>) · <code>sunrise</code> / <code>sunset</code> (degrees clockwise from top; <code>112.5</code> / <code>245</code>) · <code>sweep</code> · <code>ping</code> · <code>staticCone</code> · <code>liveBadge</code> · <code>clock</code> · <code>rail</code> · <code>caption</code> · <code>title</code> · <code>subtitle</code> · <code>listTitle</code> · <code>howTo</code> · <code>captionText</code> · <code>demoHook</code> (<code>?demo=&#60;eventId&#62;</code>) · <code>onHover</code> · <code>onSelect</code> · <code>onModalOpen</code> · <code>onModalClose</code></p>
+    <h3>Event schema</h3>
+    <p><code>{ id, day, time, hours, dir: 'in'|'out'|'honeypot', severity: 'low'|'high'|'info', worth, title, sub, detail, r, core, label: { side: 'left'|'right'|'below', dx, dy }, modal?: { title, lead, rows: [[label, value], …], ruleWhatItIs, mean, lookupIp } }</code></p>
+    <h3>Tokens</h3>
+    <p><code>--radar-bg</code> <code>--radar-panel</code> <code>--radar-panel-2</code> <code>--radar-inset</code> <code>--radar-border</code> <code>--radar-border-soft</code> <code>--radar-text</code> <code>--radar-muted</code> <code>--radar-dim</code> <code>--radar-cyan</code> <code>--radar-red</code> <code>--radar-purple</code> <code>--radar-ring</code> <code>--radar-blade</code> <code>--radar-trail</code> <code>--radar-night-a</code> <code>--radar-night-b</code> <code>--radar-day-a</code> <code>--radar-day-b</code> <code>--radar-home-bg</code> <code>--radar-home-text</code> <code>--radar-radius</code> <code>--radar-font</code> <code>--radar-mono</code> <code>--radar-shadow</code></p>
+    <h3>Notes</h3>
+    <p>SVG-only (no canvas) · reduced-motion aware · keyboard accessible (dots and list rows are real buttons with focus rings) · modal dialog with focus trap · destroys cleanly.</p>
+  </section>
+</div>
+
+<script src="../src/radar-panel.js"></script>
+<script>
+(function(){
+  var events = [
+    { id:'e1', day:'Today', time:'1:04 PM', hours:13.0667, dir:'out', severity:'low', worth:true,
+      title:'Threat alert, Low', sub:'The_White_Tower out to US',
+      detail:'ETPRO MALWARE CMachineRMS Raw x64 Structure',
+      r:160, core:8.5, label:{side:'left', dx:-24, dy:5},
+      modal:{ title:'Threat alert, Low',
+        lead:'The_White_Tower opened a connection to US, port 443, rated Low. It matched the rule ETPRO MALWARE CMachineRMS Raw x64 Structure and was allowed.',
+        rows:[ ['When','Today, 1:04 PM'], ['How far it got','Reached a device'], ['Rule','ETPRO MALWARE CMachineRMS Raw x64 Structure'], ['Category','Malware'], ['Direction','Outgoing'], ['Device','The_White_Tower'], ['Port','443 TCP'], ['Gateway did','Allowed'], ['Severity score','3 of 10'] ],
+        ruleWhatItIs:true,
+        mean:'A low-rated outbound connection from one of your own devices. Worth a glance while it is low, not a reason to react on its own.',
+        links:null } },
+    { id:'e2', day:'Today', time:'11:04 AM', hours:11.0667, dir:'in', severity:'high', worth:false,
+      title:'Threat alert, High', sub:'CA in to NREM',
+      detail:'ET SCAN Suspicious User-Agent Containing Web Scan/er Likely',
+      r:293, core:9.5, label:{side:'below', dy:34},
+      modal:{ title:'Threat alert, High',
+        lead:'CA 85.217.149.12 reached NREM on port 32400, rated High. It matched the rule ET SCAN Suspicious User-Agent Containing Web Scan/er Likely Web Scanner and was allowed.',
+        rows:[ ['When','Today, 11:04 AM'], ['How far it got','Reached an open door on the gateway'], ['Rule','ET SCAN Suspicious User-Agent Containing Web Scan/er Likely Web Scanner'], ['Category','Scanning Activity'], ['Direction','Incoming'], ['Device','NREM - 192.168.1.34'], ['Other end','85.217.149.12 - CA'], ['Port','32400 TCP'], ['Gateway did','Allowed'], ['Severity score','7 of 10'] ],
+        ruleWhatItIs:true,
+        mean:'Routine when it is a scanner probing the open Plex port. No action unless the same address keeps coming back; then block it in UniFi.',
+        lookupIp:'85.217.149.12' } },
+    { id:'e3', day:'Yesterday', time:'9:18 PM', hours:21.3, dir:'in', severity:'low', worth:false,
+      title:'Failed Home Assistant login', sub:'HA login failed',
+      detail:'Failed login on the Home Assistant companion app',
+      r:135, core:8, label:{side:'left', dx:-22, dy:-9},
+      modal:{ title:'Failed Home Assistant login',
+        lead:'Someone failed to log in to Home Assistant from 172.17.0.28.',
+        rows:[ ['When','Yesterday, 9:18 PM'], ['How far it got','Reached Home Assistant itself'], ['Direction','Incoming'], ['Device','Home Assistant'], ['Other end','172.17.0.28'] ],
+        ruleWhatItIs:false,
+        mean:'The address is the Docker network on NREM, so the attempt came through a proxy on NREM and the real source is not recorded. One or two failed logins is usually a mistyped password. A run of them from an address you do not know means someone is guessing.',
+        lookupIp:null } },
+    { id:'e4', day:'Yesterday', time:'8:03 PM', hours:20.05, dir:'out', severity:'high', worth:true,
+      title:'Threat alert, High', sub:'NREM out to GB',
+      detail:'GPL WEB_SERVER 403 Forbidden',
+      r:140, core:9, label:{side:'left', dx:-25, dy:21},
+      modal:{ title:'Threat alert, High',
+        lead:'NREM opened a connection to GB 134.215.6.188, port 12520, rated High. It matched the rule GPL WEB_SERVER 403 Forbidden and was allowed.',
+        rows:[ ['When','Yesterday, 8:03 PM'], ['How far it got','Reached a device'], ['Rule','GPL WEB_SERVER 403 Forbidden'], ['Category','Web Infrastructure Servers'], ['Direction','Outgoing'], ['Device','NREM - 192.168.1.34'], ['Other end','134.215.6.188 - 217.146.80.122 - GB'], ['Port','12520 TCP'], ['Gateway did','Allowed'], ['Severity score','7 of 10'] ],
+        ruleWhatItIs:true,
+        mean:'This is the serious case: one of your own devices opened the connection. If you do not recognise the destination, disconnect the device and scan it. A 403 or similar reply from a known service is usually harmless.',
+        lookupIp:'217.146.80.122' } }
+  ];
+
+  RadarPanel.mount(document.getElementById('demo-dark'), { events: events });
+  RadarPanel.mount(document.getElementById('demo-light'), { events: events, liveBadge: true, clock: false });
+})();
+</script>
+</body>
+</html>
